@@ -20,9 +20,9 @@ We found only the project's abstract. The exact definitions, sources and file fo
 ## Results
 
 **1. No counterexample among small graphs.** Every connected graph with minimum degree at least 3 on at most 10
-vertices, and every connected cubic graph on at most 20 vertices, has a solvable distribution of at most ⌈n/2⌉
-pebbles. For every graph we also decided whether ⌈n/2⌉ − 1 pebbles can be enough. We call a graph *tight* when they
-are not, so that π_opt = ⌈n/2⌉ exactly.
+vertices, every connected cubic graph on at most 20 vertices, and every connected cubic graph of girth at least 5 on
+22 vertices has a solvable distribution of at most ⌈n/2⌉ pebbles. For every graph we also decided whether
+⌈n/2⌉ − 1 pebbles can be enough. We call a graph *tight* when they are not, so that π_opt = ⌈n/2⌉ exactly.
 
 Connected cubic graphs (all degrees 3), `results/cubic_n*.tsv.gz`:
 
@@ -50,8 +50,13 @@ Connected graphs with minimum degree at least 3, `results/d3_n*.tsv.gz`:
 | 9 | 84,242 | 84,242 | 0 |
 | 10 | 5,203,110 | 5,202,955 | 155 |
 
-The graph counts are those of OEIS [A002851](https://oeis.org/A002851) and [A007111](https://oeis.org/A007111) (minus
-the disconnected graphs, see `PROBLEM.md`), so each file covers its whole class. Previously known for these classes:
+Connected cubic graphs of girth at least 5 (no triangle and no 4-cycle) on 22 vertices, `results/cubicg5_n22.tsv.gz`:
+all 90,938 have π_opt ≤ 10 = n/2 − 1, so none is tight. (A run over all 7,319,447 cubic graphs on 22 vertices was
+beyond our computing budget.)
+
+The graph counts are those of OEIS [A002851](https://oeis.org/A002851), [A007111](https://oeis.org/A007111) (minus
+the disconnected graphs, see `PROBLEM.md`) and [A014372](https://oeis.org/A014372), so each file covers its whole
+class. Previously known for these classes:
 the bound ⌈2n/3⌉. As of 30 Nov 2026 we found no earlier census of optimal pebbling numbers for them. We searched
 arXiv, the papers citing [BCCMW] and Czygrinow–Hurlbert–Katona–Papp (arXiv:1804.03717), and OEIS.
 
@@ -71,10 +76,10 @@ Proposition 5.4).
 **3. What the tight graphs look like.** These are observations from the census, not theorems.
 - *Tight graphs become rare.* The share of tight cubic graphs is 100% up to 8 vertices, then 68% at 10, 62% at 12,
   31% at 14, 15% at 16, 4.3% at 18 and 1.2% at 20.
-- *They have short cycles.* From 14 vertices on, no cubic graph of girth at least 5 is tight: 0 of the 9, 49, 455 and
-  5,783 such graphs at n = 14, 16, 18, 20 (OEIS [A014372](https://oeis.org/A014372)). At 20 vertices, 6,241 of the tight graphs contain a triangle and the other
-  113 contain a 4-cycle. Below 14 vertices, one girth-5 graph is tight (one of the two on 12 vertices), while the
-  Petersen graph needs only 4 pebbles.
+- *They have short cycles.* From 14 vertices on, no cubic graph of girth at least 5 is tight: 0 of the 9, 49, 455,
+  5,783 and 90,938 such graphs at n = 14, 16, 18, 20, 22 (OEIS [A014372](https://oeis.org/A014372)). At 20 vertices,
+  6,241 of the tight graphs contain a triangle and the other 113 contain a 4-cycle. Below 14 vertices, one girth-5
+  graph is tight (one of the two on 12 vertices), while the Petersen graph needs only 4 pebbles.
 - *Claw-free cubic graphs are all tight* up to 20 vertices (41 graphs). This includes the 10 that have a cut-edge,
   which the theorem above does not cover.
 - *Odd n.* Among graphs with minimum degree at least 3, the bound is attained at n = 7 (3 graphs) but at no graph with
@@ -90,7 +95,7 @@ Proposition 5.4).
 For minimum degree 3, the bound holds on every graph we could reach. Among cubic graphs, the graphs that need exactly
 n/2 pebbles are increasingly rare as n grows, and from 14 vertices on every one of them has a triangle or a 4-cycle.
 This suggests two questions that a proof could start from:
-- Does every cubic graph of girth at least 5 on n ≥ 14 vertices have π_opt ≤ n/2 − 1?
+- Does every cubic graph of girth at least 5 on n ≥ 14 vertices have π_opt ≤ n/2 − 1? (True for n = 14, …, 22.)
 - Is every claw-free cubic graph tight?
 
 ## How it was computed and checked
@@ -127,15 +132,17 @@ python3 verify.py results/*.tsv.gz results/quartic/*.tsv.gz
 ```
 
 This checks every line of every file (about 12 core-minutes; a few minutes on a laptop). Add `--lower` to re-prove
-every tight graph. The largest file, `cubic_n20`, then takes about 3 core-hours, and `--max-lower N --lower-random --seed S` checks a random
-sample of N tight graphs per file instead. `python3 verify.py --selftest` runs the checker's own tests. To rebuild the
-search, compile with `cc -O3 -o build/pebsearch src/pebsearch.c` and run
-`geng -c -d3 -D3 20 | build/pebsearch` (nauty's `geng`).
+every tight graph. The largest file, `cubic_n20`, then takes about 3 core-hours, and
+`--max-lower N --lower-random --seed S` checks a random sample of N tight graphs per file instead.
+`python3 verify.py --selftest` runs the checker's own tests. To rebuild the search, compile with
+`cc -O3 -o build/pebsearch src/pebsearch.c` and run `geng -c -d3 -D3 20 | build/pebsearch` (nauty's `geng`; add
+`-tf` for girth at least 5).
 
 ## Files
 
 - `PROBLEM.md`: definitions quoted from the sources, the question, known results, file formats.
 - `results/`: one file per class and n (graph6, verdict, size, distribution).
+- `results/cubicg5_n22.tsv.gz`: the cubic graphs of girth at least 5 on 22 vertices.
 - `results/quartic/`: the 4-regular graphs to 14 vertices.
 - `proofs/clawfree.md`: the claw-free theorem.
 - `verify.py`: the independent checker.
