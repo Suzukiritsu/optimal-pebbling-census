@@ -20,6 +20,15 @@ static long long W[MAXN][MAXN]; /* W[r][v] = 2^(diam - d(v,r)) */
 static int order[MAXN];
 static long long sufmax[MAXN + 1][MAXN]; /* sufmax[i][r] = max_{j>=i} W[r][order[j]] */
 static uint32_t FULL;
+/* Last-move rule: if D(r) = 0, the first pebble to reach r comes by a move from a neighbour u of r, and every move
+ * before it avoids r (r holds no pebble and has received none yet). So u must be 2-reachable in G - r, and the weight
+ * argument in G - r gives sum_v D(v) 2^{-d_{G-r}(v,u)} >= 2. Scaled by 2^EE: W2[r][k][v] = 2^(EE - d_{G-r}(v, u_k)),
+ * 0 if v cannot reach u_k in G - r. */
+#define EE 30
+static long long W2[MAXN][MAXN][MAXN];
+static long long suf2[MAXN + 1][MAXN][MAXN];
+static long long w2sum[MAXN][MAXN];
+static int posof[MAXN];
 
 static int parse_g6(const char *s) {
     n = s[0] - 63;
@@ -46,6 +55,14 @@ static void compute_dist(void) {
         for (int v = 0; v < n; v++) if (dist[s][v] > diam) diam = dist[s][v];
     }
     for (int r = 0; r < n; r++) for (int v = 0; v < n; v++) W[r][v] = 1LL << (diam - dist[r][v]);
+    /* distances in G - r from each neighbour of r */
+    for (int r = 0; r < n; r++) for (int k = 0; k < deg[r]; k++) {
+        int u = adj[r][k], d2[MAXN], q2[MAXN], h = 0, tl = 0;
+        for (int v = 0; v < n; v++) d2[v] = -1;
+        d2[u] = 0; q2[tl++] = u;
+        while (h < tl) { int x = q2[h++]; for (int j = 0; j < deg[x]; j++) { int y = adj[x][j]; if (y != r && d2[y] < 0) { d2[y] = d2[x] + 1; q2[tl++] = y; } } }
+        for (int v = 0; v < n; v++) W2[r][k][v] = (v == r || d2[v] < 0) ? 0 : (1LL << (EE - d2[v]));
+    }
 }
 
 /* ---------------- exact reachability by DFS over configurations, hashed */
@@ -100,6 +117,13 @@ static long long wsum[MAXN];
 static long long nleaves, nweight_ok;
 static int found;
 
+static long long nlastmove;
+static inline int lastmove_ok(int r, int i, int rem) {
+    /* r assigned with D(r) = 0: some neighbour must be able to collect weight 2 * 2^EE in G - r */
+    for (int k = 0; k < deg[r]; k++) if (w2sum[r][k] + rem * suf2[i][r][k] >= (2LL << EE)) return 1;
+    return 0;
+}
+
 static int rec(int i, int rem) {
     if (found) return 1;
     if (rem == 0) {
@@ -107,6 +131,7 @@ static int rec(int i, int rem) {
         uint8_t D[MAXN]; for (int v = 0; v < n; v++) D[v] = 0;
         for (int j = 0; j < i; j++) D[order[j]] = Dcur[j];
         for (int r = 0; r < n; r++) if (wsum[r] < (1LL << diam)) return 0;
+        for (int r = 0; r < n; r++) if (D[r] == 0 && !lastmove_ok(r, n, 0)) { nlastmove++; return 0; }
         nweight_ok++;
         if (reach_mask(D) == FULL) { memcpy(Dbest, D, n); found = 1; return 1; }
         return 0;
@@ -114,12 +139,15 @@ static int rec(int i, int rem) {
     if (i == n) return 0;
     /* prune: every target must still be able to reach weight 2^diam */
     for (int r = 0; r < n; r++) if (wsum[r] + rem * sufmax[i][r] < (1LL << diam)) return 0;
+    for (int j = 0; j < i; j++) if (Dcur[j] == 0 && !lastmove_ok(order[j], i, rem)) return 0;
     int v = order[i];
     for (int c = rem; c >= 0; c--) {
         Dcur[i] = c;
         for (int r = 0; r < n; r++) wsum[r] += c * W[r][v];
+        for (int r = 0; r < n; r++) for (int k = 0; k < deg[r]; k++) w2sum[r][k] += c * W2[r][k][v];
         int res = rec(i + 1, rem - c);
         for (int r = 0; r < n; r++) wsum[r] -= c * W[r][v];
+        for (int r = 0; r < n; r++) for (int k = 0; k < deg[r]; k++) w2sum[r][k] -= c * W2[r][k][v];
         if (res) return 1;
     }
     Dcur[i] = 0;
@@ -128,7 +156,7 @@ static int rec(int i, int rem) {
 
 static int decide(int t) {
     found = 0;
-    for (int r = 0; r < n; r++) wsum[r] = 0;
+    for (int r = 0; r < n; r++) { wsum[r] = 0; for (int k = 0; k < deg[r]; k++) w2sum[r][k] = 0; }
     rec(0, t);
     return found;
 }
@@ -144,11 +172,13 @@ int main(int argc, char **argv) {
         /* BFS order from vertex 0 */
         { int seen[MAXN] = {0}, h = 0, tl = 0; order[tl++] = 0; seen[0] = 1;
           while (h < tl) { int u = order[h++]; for (int k = 0; k < deg[u]; k++) { int w = adj[u][k]; if (!seen[w]) { seen[w] = 1; order[tl++] = w; } } } }
+        for (int i = 0; i < n; i++) posof[order[i]] = i;
+        for (int r = 0; r < n; r++) for (int k = 0; k < deg[r]; k++) { suf2[n][r][k] = 0; for (int i = n - 1; i >= 0; i--) { long long x = W2[r][k][order[i]]; suf2[i][r][k] = x > suf2[i + 1][r][k] ? x : suf2[i + 1][r][k]; } }
         for (int r = 0; r < n; r++) { sufmax[n][r] = 0; for (int i = n - 1; i >= 0; i--) { long long x = W[r][order[i]]; sufmax[i][r] = x > sufmax[i + 1][r] ? x : sufmax[i + 1][r]; } }
         int h = (n + 1) / 2;
         if (h > 15) { fprintf(stderr, "t too large for 4-bit packing\n"); exit(3); }
         clock_t c0 = clock();
-        nleaves = nweight_ok = nreach_calls = nstates = 0;
+        nleaves = nweight_ok = nreach_calls = nstates = nlastmove = 0;
         const char *verdict; int size;
         if (decide(h - 1)) { verdict = "below"; size = h - 1; }
         else if (decide(h)) { verdict = "tight"; size = h; }
