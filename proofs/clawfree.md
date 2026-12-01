@@ -86,24 +86,19 @@ So D is a solvable distribution of size n/2, and π_opt(G) ≤ n/2. ∎
 
 ## Remarks
 
-1. **Where the construction came from.** The plan (3 pebbles per matched pair of triangles, 2 per diamond) was
-   proposed by the AI agent that wrote the probe's framing; the row for a matched edge carrying a string of
-   diamonds, which that plan did not cover, was added by the agent while writing this proof.
+1. **Where the construction came from.** The distribution (3 pebbles per matched pair of triangles, 2 per diamond)
+   was proposed by the AI coding agent, which also wrote the case for a matched edge carrying a string of diamonds
+   and drafted this proof.
 2. **Sharpness** (Bunde et al., Proposition 5.4 with k = 3 and every clique K4). Their "ring of cliques" with all
    cliques K4 is exactly a ring of r diamonds; collapsing the two middles of each diamond gives the cycle C_{3r}, so
    π_opt(G) ≥ π_opt(C_{3r}) = 2r = n/2 by their Lemma 5.3 and Theorem 4.5. With Case (ii), π_opt = n/2 exactly.
-3. **Independent check.** A separate referee agent checked the proof (verdict: correct, with the minor fixes now
-   made), confirmed Proposition 1 computationally for n ≤ 20 with its own decomposition code, and re-checked the
-   construction on 43,056 + 750 + 1,848 distributions built from small multigraphs H with strings, all solvable.
-   It also found π_opt = n/2 exactly for all 9 graphs of the class with n ≤ 14 (including n ≡ 2 mod 4, which rings
-   of diamonds cannot reach); see Remark 5.
-4. **Computational check.** `src/clawfree.py` builds the distribution above for every 2-edge-connected claw-free cubic
+3. **Computational check.** `src/clawfree.py` builds the distribution above for every 2-edge-connected claw-free cubic
    graph with at most 20 vertices (31 graphs; up to 50 perfect matchings each, 1,550 constructions) and checks by
    exhaustive search that it is solvable: no failures. `src/clawfree_random.py` does the same on 300 random examples
    with up to 216 vertices and strings of up to 4 diamonds (checking each vertex with the pebbles within distance 3):
    no failures.
-5. **Open: is the bound always attained in this class?** Every 2-edge-connected claw-free cubic graph checked so far
+4. **Open: is the bound always attained in this class?** Every 2-edge-connected claw-free cubic graph checked so far
    has π_opt = n/2 exactly. If that holds in general, these graphs are a whole family meeting the bound of
    Question 5.9, not only the rings of diamonds.
-6. **Not covered.** Claw-free cubic graphs with a cut-edge, and claw-free graphs with minimum degree 3 that are not
+5. **Not covered.** Claw-free cubic graphs with a cut-edge, and claw-free graphs with minimum degree 3 that are not
    cubic.

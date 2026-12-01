@@ -14,7 +14,13 @@ the same distribution). The optimal pebbling number π_opt(G) is the fewest pebb
 For every connected graph, π_opt(G) ≤ ⌈2n/3⌉, with equality for paths and cycles ([BCCMW] Corollary 4.7 and
 Theorem 4.5). For minimum degree 3, nothing better is in print. A 2025 Caltech SURF project (P. Mondol, mentor
 M. Gherman) proved the bound for minimum degree at least 5 and improved the known bounds for minimum degrees 3 and 4.
-We found only the project's abstract. The exact definitions, sources and file formats are in
+We found only the project's abstract.
+
+Girth matters. [BCCMW] Section 6 bounds π_opt for minimum degree k and girth at least 2t + 1 (Proposition 6.1 and
+Theorem 6.2), but for k = 3 these bounds never fall below 0.74n, so they do not improve ⌈2n/3⌉. Their Question 6.3 asks
+whether π_opt/n → 0 as the girth grows, for k = 3, 4 and 5. Czygrinow, Hurlbert, Katona and Papp (arXiv:1804.03717,
+Section 4) answered it for k = 4 and 5; k = 3 is open. [BCCMW] Section 6 also shows that girth 4 does not help: some
+graphs of girth 4 and minimum degree 3 need n/2 pebbles. The exact definitions, sources and file formats are in
 [`PROBLEM.md`](PROBLEM.md).
 
 ## Results
@@ -70,12 +76,13 @@ is one of three things:
 
 In the third case, take a perfect matching of H (Petersen's theorem). Put 3 pebbles on each matched pair of
 triangles and 2 on each diamond (placed differently along matched strings). This uses exactly n/2 pebbles, and every
-vertex is reached from the pebbles of its own piece. The bound is attained by every ring of diamonds ([BCCMW]
-Proposition 5.4).
+vertex is reached from the pebbles of its own piece. Every ring of diamonds attains the bound: [BCCMW] Proposition 5.4
+gives π_opt ≥ n/2 for it, and the construction gives π_opt ≤ n/2.
 
 **3. What the tight graphs look like.** These are observations from the census, not theorems.
-- *Tight graphs become rare.* The share of tight cubic graphs is 100% up to 8 vertices, then 68% at 10, 62% at 12,
-  31% at 14, 15% at 16, 4.3% at 18 and 1.2% at 20.
+- *Tight graphs become a smaller share.* The share of tight cubic graphs is 100% up to 8 vertices, then 68% at 10,
+  62% at 12, 31% at 14, 15% at 16, 4.3% at 18 and 1.2% at 20. Their number still grows (617, 1,771, 6,354 at 16, 18,
+  20), and infinite tight families exist (prisms and Möbius ladders, [BCCMW] Theorem 6.6).
 - *They have short cycles.* From 14 vertices on, no cubic graph of girth at least 5 is tight: 0 of the 9, 49, 455,
   5,783 and 90,938 such graphs at n = 14, 16, 18, 20, 22 (OEIS [A014372](https://oeis.org/A014372)). At 20 vertices,
   6,241 of the tight graphs contain a triangle and the other 113 contain a 4-cycle. Below 14 vertices, one girth-5
@@ -93,10 +100,13 @@ Proposition 5.4).
 ## What this suggests for Question 5.9
 
 For minimum degree 3, the bound holds on every graph we could reach. Among cubic graphs, the graphs that need exactly
-n/2 pebbles are increasingly rare as n grows, and from 14 vertices on every one of them has a triangle or a 4-cycle.
-This suggests two questions that a proof could start from:
+n/2 pebbles are a shrinking share as n grows, and on 14 to 22 vertices every one of them has a triangle or a 4-cycle,
+in line with the girth-4 examples of [BCCMW] Section 6. This suggests two questions that a proof could start from:
 - Does every cubic graph of girth at least 5 on n ≥ 14 vertices have π_opt ≤ n/2 − 1? (True for n = 14, …, 22.)
 - Is every claw-free cubic graph tight?
+
+The census shows only that one pebble fewer than n/2 suffices for these graphs; it does not compute their exact
+optimal pebbling numbers.
 
 ## How it was computed and checked
 
@@ -117,12 +127,20 @@ This suggests two questions that a proof could start from:
   code, and uses only the Python standard library. It checks that each file is the whole class (graph counts and,
   where nauty's `labelg` is installed, canonical forms), and it replays a move sequence for every (graph, target)
   pair. With `--lower`, it re-proves each tight graph by its own exhaustive enumeration. Every tight graph in every
-  file has been re-proved this way. The classes `cubicg5` (girth at least 5) and `quartic` were added to the
-  checker after the first census: a count table from OEIS and a test of the degrees and of the girth.
-- **Cross-checks.** CP-SAT and the C search agree on 575 of the 621 cubic graphs to 14 vertices, on every 4-regular
-  graph to 13 vertices (12,672 graphs) and on 7,801 of those on 14 vertices, with no disagreement. The
-  value π_opt(H₃) = 6 was shown by both CP-SAT and HiGHS. The claw-free construction was also built and checked on all 31 graphs of the theorem's class to
-  20 vertices (1,550 perfect matchings) and on 300 random ones to 216 vertices ([`src/clawfree.py`](src/clawfree.py),
+  file has been re-proved this way. Its lower-bound search uses the same two necessary conditions as the C search
+  (the weight inequality and the last-move condition), each proved in its own code, and its self-test compares the
+  pruned search with unpruned brute force on small graphs. The classes `cubicg5` (girth at least 5) and `quartic`
+  were added to the checker after the first census: a count table from OEIS and a test of the degrees and of the
+  girth.
+- **Cross-checks.** CP-SAT and the C search agree on every graph CP-SAT decided, with no disagreement:
+  - 575 of the 621 cubic graphs to 14 vertices (at n = 14 CP-SAT left 14 graphs undecided at its time limit, and the
+    run was stopped before the last 32);
+  - every 4-regular graph to 13 vertices (12,672 graphs);
+  - 7,801 of the 88,168 on 14 vertices (stopped once the C search had done them all).
+
+  The value π_opt(H₃) = 6 was shown by both CP-SAT and HiGHS. The claw-free construction was also built and checked
+  on all 31 graphs of the theorem's class to 20 vertices (1,550 perfect matchings) and on 300 random ones to 216
+  vertices ([`src/clawfree.py`](src/clawfree.py),
   [`src/clawfree_random.py`](src/clawfree_random.py)).
 
 ## How to check
@@ -151,4 +169,5 @@ every tight graph. The largest file, `cubic_n20`, then takes about 3 core-hours,
 ## Tools
 
 The code was written and run with an AI coding agent (Claude Code). I chose the problem and the approaches to try,
-and checked every result. The pebble distribution in the claw-free proof was proposed by the agent.
+and checked every result: the result files with `verify.py`, the proof by reading it. The pebble distribution in the
+claw-free proof was proposed by the agent.
