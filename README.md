@@ -146,6 +146,8 @@ optimal pebbling numbers.
 ## How to check
 
 ```
+git clone https://github.com/Suzukiritsu/optimal-pebbling-census
+cd optimal-pebbling-census
 python3 verify.py results/*.tsv.gz results/quartic/*.tsv.gz
 ```
 
@@ -153,8 +155,8 @@ This checks every line of every file (about 12 core-minutes; a few minutes on a 
 every tight graph. The largest file, `cubic_n20`, then takes about 3 core-hours, and
 `--max-lower N --lower-random --seed S` checks a random sample of N tight graphs per file instead.
 `python3 verify.py --selftest` runs the checker's own tests. To rebuild the search, compile with
-`cc -O3 -o build/pebsearch src/pebsearch.c` and run `geng -c -d3 -D3 20 | build/pebsearch` (nauty's `geng`; add
-`-tf` for girth at least 5).
+`mkdir -p build && cc -O3 -o build/pebsearch src/pebsearch.c` and run `geng -c -d3 -D3 20 | build/pebsearch`
+(nauty's `geng`; add `-tf` for girth at least 5).
 
 ## Files
 
