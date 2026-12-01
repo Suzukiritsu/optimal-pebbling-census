@@ -14,7 +14,8 @@ vertex is reachable.
 
 For each result file the checker verifies (PROBLEM.md section 4):
   1. every line parses; the graph6 string is valid and canonical (padding bits zero), so the graph is simple;
-     the graph has the stated n, is connected, and has minimum degree >= 3 (class d3) or is 3-regular (cubic);
+     the graph has the stated n, is connected, and has minimum degree >= 3 (class d3), is 3-regular (cubic),
+     is 3-regular with girth >= 5, i.e. no triangle and no 4-cycle (cubicg5), or is 4-regular (quartic);
   2. the graph6 strings are pairwise distinct and, when labelg is available, so are their canonical forms
      (the graphs are pairwise non-isomorphic); their number equals the OEIS count, so the file is the class;
   3. D is a distribution (vertices in range, each listed vertex once with a count >= 1) of the stated size s,
@@ -25,7 +26,7 @@ For each result file the checker verifies (PROBLEM.md section 4):
      solvable (all tight lines, or --max-lower N of them; the output says how many).
 
 Usage:
-  python3 verify.py FILE [FILE ...] [--class d3|cubic] [--n N] [--jobs J] [--lower] [--max-lower N]
+  python3 verify.py FILE [FILE ...] [--class d3|cubic|cubicg5|quartic] [--n N] [--jobs J] [--lower] [--max-lower N]
                     [--lower-random] [--seed S] [--lower-timeout SEC] [--no-symmetry] [--fail-fast]
                     [--no-labelg] [--quiet]
   python3 verify.py --selftest
@@ -33,7 +34,8 @@ Usage:
   --jobs defaults to the number of CPUs.  --lower checks every tight line unless --max-lower N is given (the first
   N tight lines, or a random sample with --lower-random --seed S); the output says how many were checked.
 
-File names must contain the class and n, e.g. d3_n10.tsv.gz or cubic_n18.tsv (or give --class and --n).
+File names must contain the class and n, e.g. d3_n10.tsv.gz, cubic_n18.tsv or quartic_n14.tsv.gz (or give --class
+and --n).
 Exit code 0 only if every file (and the self-test, if run) passes.
 """
 
@@ -53,13 +55,17 @@ import zlib
 
 # --------------------------------------------------------------------------------------------------------------
 # Class counts (PROBLEM.md section 3; OEIS).  d3 = connected graphs with minimum degree >= 3 (A007111 minus the
-# disconnected ones, as listed in PROBLEM.md); cubic = connected 3-regular graphs (A002851).
+# disconnected ones, as listed in PROBLEM.md); cubic = connected 3-regular graphs (A002851); cubicg5 = connected
+# 3-regular graphs of girth >= 5 (A014372); quartic = connected 4-regular graphs (A006820).
 # --------------------------------------------------------------------------------------------------------------
 OEIS = {
     'd3': {4: 1, 5: 3, 6: 19, 7: 150, 8: 2589, 9: 84242, 10: 5203110},
     'cubic': {4: 1, 6: 2, 8: 5, 10: 19, 12: 85, 14: 509, 16: 4060, 18: 41301, 20: 510489},
+    'cubicg5': {10: 1, 12: 2, 14: 9, 16: 49, 18: 455, 20: 5783, 22: 90938},
+    'quartic': {5: 1, 6: 1, 7: 2, 8: 6, 9: 16, 10: 59, 11: 265, 12: 1544, 13: 10778, 14: 88168},
 }
-CLASS_DESC = {'d3': 'connected, minimum degree >= 3', 'cubic': 'connected, 3-regular'}
+CLASS_DESC = {'d3': 'connected, minimum degree >= 3', 'cubic': 'connected, 3-regular',
+              'cubicg5': 'connected, 3-regular, girth >= 5', 'quartic': 'connected, 4-regular'}
 
 
 def half_up(n):
@@ -692,10 +698,15 @@ def check_line(text, cls, n_exp, stats):
     if n != n_exp:
         return None, g6, 'graph has n = %d vertices, expected n = %d' % (n, n_exp)
     degs = [len(a) for a in adj]
-    if cls == 'cubic':
-        bad = [v for v in range(n) if degs[v] != 3]
+    if cls in ('cubic', 'cubicg5', 'quartic'):
+        d = 4 if cls == 'quartic' else 3
+        bad = [v for v in range(n) if degs[v] != d]
         if bad:
-            return None, g6, 'class cubic: vertex %d has degree %d' % (bad[0], degs[bad[0]])
+            return None, g6, 'class %s: vertex %d has degree %d' % (cls, bad[0], degs[bad[0]])
+        if cls == 'cubicg5':
+            short = short_cycle(adj)
+            if short:
+                return None, g6, 'class cubicg5: %s' % short
     else:
         bad = [v for v in range(n) if degs[v] < 3]
         if bad:
@@ -806,9 +817,29 @@ def find_labelg():
     return None
 
 
+def short_cycle(adj):
+    """None if the graph has no cycle of length 3 or 4 (girth >= 5); otherwise a description of one.
+    A triangle is an edge uw whose ends have a common neighbour; a 4-cycle is two distinct vertices with two
+    common neighbours."""
+    n = len(adj)
+    nb = [set(a) for a in adj]
+    for u in range(n):
+        for w in adj[u]:
+            if w > u:
+                c = nb[u] & nb[w]
+                if c:
+                    return 'triangle %d-%d-%d' % (u, w, min(c))
+    for u in range(n):
+        for w in range(u + 1, n):
+            c = sorted(nb[u] & nb[w])
+            if len(c) >= 2:
+                return '4-cycle %d-%d-%d-%d' % (u, c[0], w, c[1])
+    return None
+
+
 def parse_name(path):
     base = os.path.basename(path)
-    m = re.search(r'(d3|cubic)[_\-.]*n?(\d+)', base)
+    m = re.search(r'(d3|cubicg5|cubic|quartic)[_\-.]*n?(\d+)', base)
     if not m:
         return None, None
     return m.group(1), int(m.group(2))
@@ -1311,6 +1342,8 @@ def selftest(jobs):
     w4 = encode_graph6(5, w4_edges)
     w4_relabelled = encode_graph6(5, relabel(5, w4_edges, [1, 2, 3, 4, 0]))
     c5 = encode_graph6(*g_cycle(5))
+    petersen = encode_graph6(*g_petersen())
+    prism5 = encode_graph6(*g_prism(5))
     d3_5 = ['%s\tbelow\t2\t0:2' % k5, '%s\tbelow\t2\t2:2\tcomment column' % k5e, '%s\tbelow\t2\t4:2' % w4]
     # cubic, n = 6: K_{3,3} and the prism C3 x K2; both have optimal pebbling number 3 = ceil(6/2).
     k33_edges = [(a, b) for a in range(3) for b in range(3, 6)]
@@ -1337,6 +1370,12 @@ def selftest(jobs):
         ('wrong degree: C5 in class d3', 'd3', 5, d3_5[:2] + ['%s\tbelow\t2\t0:2' % c5], {}, False, 'degree'),
         ('wrong degree: K33 plus an edge in class cubic', 'cubic', 6,
          ['%s\ttight\t3\t0:2,3:1' % k33_plus, cubic_6[1]], {}, False, 'degree'),
+        ('correct cubicg5 n=10 file (Petersen graph, 4 pebbles on one vertex)', 'cubicg5', 10,
+         ['%s\tbelow\t4\t0:4' % petersen], {}, True, None),
+        ('short cycle: the prism C5 x K2 (a 4-cycle) in class cubicg5', 'cubicg5', 10,
+         ['%s\ttight\t5\t0:2,5:2,7:1' % prism5], {}, False, '4-cycle'),
+        ('correct quartic n=5 file (K5)', 'quartic', 5, ['%s\tbelow\t2\t0:2' % k5], {}, True, None),
+        ('wrong degree: W4 in class quartic', 'quartic', 5, ['%s\tbelow\t2\t0:2' % w4], {}, False, 'degree'),
         ('duplicate graph6 string', 'd3', 5, [d3_5[0], d3_5[0], d3_5[2]], {}, False, 'duplicates'),
         ('wrong count (a graph missing)', 'd3', 5, [d3_5[0], d3_5[2]], {}, False, 'OEIS'),
         ('disconnected graph (2K4 in d3 n=8)', 'd3', 8, ['%s\tbelow\t3\t0:2,4:1' % two_k4], {}, False,

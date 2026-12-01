@@ -64,6 +64,13 @@ Classes (counts from OEIS; isomorphism classes of graphs):
 - `cubic`: connected 3-regular graphs on n = 4, 6, …, 20 vertices: 1, 2, 5, 19, 85, 509, 4060, 41301, 510489
   (OEIS A002851).
 
+Two further classes were added after the census above, with the same file format and the same checks:
+- `cubicg5`: connected 3-regular graphs of girth at least 5 (no triangle and no 4-cycle) on n = 22 vertices: 90938
+  (OEIS A014372, which gives 1, 2, 9, 49, 455, 5783 for n = 10, …, 20; those graphs are already inside the `cubic`
+  files).
+- `quartic`: connected 4-regular graphs on n = 5, …, 14 vertices: 1, 1, 2, 6, 16, 59, 265, 1544, 10778, 88168
+  (OEIS A006820).
+
 **Result files.** One text file per class and n, optionally gzip-compressed (`.gz`), one graph per line,
 tab-separated columns:
 1. the graph in graph6 format (below);
@@ -83,7 +90,8 @@ the spec: n = 5 with edges 0–2, 0–4, 1–3, 3–4 is the bytes 68 81 99, i.e
 
 For each result file given on the command line:
 1. Each line parses; the graph is simple, has the stated n (from the file name or a `--n` argument), is connected,
-   and has minimum degree ≥ 3 (`d3`) or every degree exactly 3 (`cubic`).
+   and has minimum degree ≥ 3 (`d3`), every degree exactly 3 (`cubic`), every degree 3 and no cycle of length 3
+   or 4 (`cubicg5`), or every degree exactly 4 (`quartic`).
 2. The graphs in a file are pairwise non-isomorphic, and their number equals the OEIS count above, so the file is the
    whole class. (Non-isomorphism may be checked with canonical labels from nauty's `labelg` if installed; if it is not,
    say so and check only that the graph6 strings are distinct.)
