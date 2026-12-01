@@ -1,0 +1,9 @@
+/logs/
+/runs/
+/data/
+/build/
+third_party/
+__pycache__/
+.DS_Store
+.venv/
+*.log
