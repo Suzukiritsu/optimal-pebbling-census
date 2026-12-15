@@ -1,6 +1,6 @@
-"""Random large test of the claw-free construction: random 2-edge-connected cubic multigraphs H (configuration
-model, no loops), random strings of 0-4 diamonds on random edges, G built as in Oum's (iii). For each vertex r we check
-that r is reachable using only the pebbles within distance 3 of r (a sufficient check: extra pebbles never hurt)."""
+"""Test the claw-free construction on large random graphs: a random 2-edge-connected cubic multigraph H with strings
+of 0-4 diamonds on its edges. Each vertex is checked with the pebbles within distance 3 only, which is enough because
+extra pebbles never hurt. Usage: clawfree_random.py [SEED] [TRIALS]"""
 import sys, random
 sys.path.insert(0, __file__.rsplit('/', 1)[0])
 from popt import reachable_set, bfs_dist

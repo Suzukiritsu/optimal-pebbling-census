@@ -1,5 +1,5 @@
-"""Time the census step on a random sample: for each graph, try t = ceil(n/2)-1 (find a solvable
-distribution, i.e. not tight); if CP-SAT proves none exists, try t = ceil(n/2)."""
+"""Time CP-SAT on a random sample: try ceil(n/2)-1 pebbles for each graph, then ceil(n/2) if that fails.
+Usage: measure.py FILE.g6 SAMPLE TIMELIMIT"""
 import sys, time, random
 sys.path.insert(0, __file__.rsplit('/', 1)[0])
 from popt import parse_g6, cpsat_decide, certify

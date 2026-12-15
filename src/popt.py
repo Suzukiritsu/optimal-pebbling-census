@@ -1,9 +1,8 @@
 """Optimal pebbling: exact decision of pi_opt(G) <= t with CP-SAT, plus small helpers.
 
-Model (exact, see PROBLEM.md section 2): integer pebbles D(v) >= 0 with sum t, and for every target r
-integer move counts f_r(u->v) >= 0 on the arcs of G such that every vertex has nonnegative balance
-D(v) + in_r(v) - 2 out_r(v) and r has balance >= 1. By the No-Cycle Lemma of Bunde et al. plus
-topological ordering, such f_r exists iff r is reachable from D.
+Model: integers D(v) >= 0 with sum t, and for every target r integer move counts f_r(u->v) >= 0 with
+D(v) + in_r(v) - 2 out_r(v) >= 0 at every v and >= 1 at r. By the No-Cycle Lemma (notes/definitions.md) such f_r
+exists iff r is reachable from D.
 """
 from __future__ import annotations
 
@@ -216,7 +215,7 @@ def certify(n, adj, D, F):
     return True
 
 
-# ---------------------------------------------------------------- lazy-target CP-SAT (CEGAR)
+# ---------------------------------------------------------------- CP-SAT, adding targets only when missed
 def flows_for(n, adj, D, targets, time_limit=10.0):
     """Given a fixed D, find move counts for each target (small CP-SAT per target)."""
     t = sum(D)
@@ -289,6 +288,5 @@ def lazy_decide(n, adj, t, time_limit=60.0, workers=1, seed=0, init_targets=None
         miss = [v for v in range(n) if v not in reach]
         if not miss:
             return "SOLVABLE", D, None, len(T)
-        # add the missed target farthest from the pebbles first, plus a couple more
         for r in miss[:3]:
             add_target(r)

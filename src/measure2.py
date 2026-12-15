@@ -1,3 +1,4 @@
+"""Same timing as measure.py, for the version of the model that adds targets only when missed (lazy_decide)."""
 import sys, time, random
 sys.path.insert(0, __file__.rsplit('/', 1)[0])
 from popt import parse_g6, lazy_decide, reachable_set

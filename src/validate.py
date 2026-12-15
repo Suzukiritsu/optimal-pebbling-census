@@ -36,7 +36,7 @@ def exact_brute(n, adj, hi):
 
 ok = True
 t0 = time.time()
-cases = known_values() + [(f"Diamond ring r={r}", diamond_ring(r), 2 * r, "framing claim (collapse to C_3r)") for r in range(2, 6)]
+cases = known_values() + [(f"Diamond ring r={r}", diamond_ring(r), 2 * r, "collapse to C_3r") for r in range(2, 6)]
 for name, (n, e), val, src in cases:
     adj = adj_from_edges(n, e)
     got, D = exact_cpsat(n, adj, n)

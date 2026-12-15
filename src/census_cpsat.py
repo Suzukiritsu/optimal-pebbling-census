@@ -1,6 +1,6 @@
-"""Approved-method census (CP-SAT): for each graph decide pi_opt <= ceil(n/2)-1 (below) or prove none exists
-(tight), then find a ceil(n/2) distribution. Radius-<=2 shortcut for n >= 7: 4 pebbles on a center reach all, so
-pi_opt <= 4; for n >= 9 that is below ceil(n/2) and needs no solver. Output TSV: g6, verdict, size, D(sparse)."""
+"""Census with CP-SAT: decide for each graph whether ceil(n/2) - 1 pebbles are enough ('below') or not ('tight').
+For n >= 9 a graph of radius at most 2 needs no solver, since 4 pebbles on a centre reach everything.
+Usage: census_cpsat.py IN.g6 OUT.tsv PART PARTS TIMELIMIT   (resumable)"""
 import sys, time, os
 sys.path.insert(0, __file__.rsplit('/', 1)[0])
 from popt import parse_g6, cpsat_decide, certify, eccentricities

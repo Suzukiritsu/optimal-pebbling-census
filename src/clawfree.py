@@ -1,6 +1,5 @@
-"""Test the claw-free construction (proofs/clawfree.md) on every 2-edge-connected claw-free cubic graph in the
-census files: decompose G as in Oum's Proposition 1, take a perfect matching of H, build the distribution of
-size n/2 described in the proof, and check by exhaustive search that it is solvable.
+"""Build the distribution of proofs/clawfree.md on every 2-edge-connected claw-free cubic graph in the given files
+and check by exhaustive search that it is solvable.
 
 Usage: clawfree.py FILE.g6 [FILE.g6 ...] [--matchings K]   (tries up to K perfect matchings of H per graph)
 """
@@ -87,7 +86,7 @@ def construct(n, adj, rng=None, matching_index=0):
             assert x not in tri_of
             tri_of[x] = len(tris)
         tris.append(T)
-    # edges of H: from each triangle vertex, its outside neighbour; follow strings of diamonds
+    # edges of H: leave each triangle vertex and follow the string of diamonds, if any
     Hedges = []  # (tx, ty, a_x, a_y, string as list of diamonds oriented from a_x: (p, m1, m2, q))
     seen_ends = set()
     for a in range(n):
@@ -110,7 +109,7 @@ def construct(n, adj, rng=None, matching_index=0):
         seen_ends |= {a, b}
         Hedges.append((tri_of[a], tri_of[b], a, b, string))
     k = len(tris)
-    # perfect matchings of H by backtracking (H small); pick one
+    # perfect matchings of H by backtracking
     mats = []
 
     def bt(covered, chosen):

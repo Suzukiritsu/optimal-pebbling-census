@@ -1,42 +1,18 @@
 #!/usr/bin/env python3
-"""
-verify.py -- independent checker for the optimal-pebbling result files of this repository.
+"""Independent checker for the result files.  It does not use the search code in src/.
 
-Written from PROBLEM.md (sections 1, 3, 4 and 5) alone; it does not import or read the search code in src/.
-Python 3 standard library only.  nauty's `labelg`, if found, is called as an external program for the
-isomorphism check.  Every mathematical decision is made in exact integer arithmetic (floating point appears only
-in timing and the optional per-graph time limit).
-
-Definitions (PROBLEM.md section 1).  A distribution D gives each vertex a nonnegative number of pebbles.  A
-pebbling move v -> u (u a neighbour of v) needs at least 2 pebbles on v, removes 2 from v and adds 1 to u.
-r is reachable under D if some (possibly empty) sequence of moves leaves a pebble on r; D is solvable if every
-vertex is reachable.
-
-For each result file the checker verifies (PROBLEM.md section 4):
-  1. every line parses; the graph6 string is valid and canonical (padding bits zero), so the graph is simple;
-     the graph has the stated n, is connected, and has minimum degree >= 3 (class d3), is 3-regular (cubic),
-     is 3-regular with girth >= 5, i.e. no triangle and no 4-cycle (cubicg5), or is 4-regular (quartic);
-  2. the graph6 strings are pairwise distinct and, when labelg is available, so are their canonical forms
-     (the graphs are pairwise non-isomorphic); their number equals the OEIS count, so the file is the class;
-  3. D is a distribution (vertices in range, each listed vertex once with a count >= 1) of the stated size s,
-     s <= ceil(n/2), 'below' lines have s <= ceil(n/2) - 1 and 'tight' lines have s = ceil(n/2);
-  4. D is solvable: for every vertex r the checker finds an explicit pebbling sequence putting a pebble on r and
-     replays it move by move from D (each move along an edge, from a vertex holding >= 2 pebbles);
-  5. --lower: for tight lines, an exhaustive search shows that no distribution of ceil(n/2) - 1 pebbles is
-     solvable (all tight lines, or --max-lower N of them; the output says how many).
+For each file it checks that the graphs are exactly the class (degrees, connectivity, girth, OEIS count, and
+distinct canonical forms if nauty's labelg is installed), that each listed distribution has the stated size, and
+that it is solvable: for every vertex an explicit sequence of moves is found and replayed.  With --lower it also
+shows by exhaustive search that no distribution of ceil(n/2) - 1 pebbles works on the 'tight' graphs.
+The file format is described in notes/definitions.md.
 
 Usage:
-  python3 verify.py FILE [FILE ...] [--class d3|cubic|cubicg5|quartic] [--n N] [--jobs J] [--lower] [--max-lower N]
-                    [--lower-random] [--seed S] [--lower-timeout SEC] [--no-symmetry] [--fail-fast]
-                    [--no-labelg] [--quiet]
+  python3 verify.py FILE [FILE ...] [--lower] [--max-lower N] [--lower-random] [--seed S] [--jobs J]
   python3 verify.py --selftest
 
-  --jobs defaults to the number of CPUs.  --lower checks every tight line unless --max-lower N is given (the first
-  N tight lines, or a random sample with --lower-random --seed S); the output says how many were checked.
-
-File names must contain the class and n, e.g. d3_n10.tsv.gz, cubic_n18.tsv or quartic_n14.tsv.gz (or give --class
-and --n).
-Exit code 0 only if every file (and the self-test, if run) passes.
+File names must contain the class and n, e.g. d3_n10.tsv.gz (or give --class and --n).  --help lists all options.
+The exit code is 0 only if everything passes.
 """
 
 import argparse
@@ -53,11 +29,7 @@ import tempfile
 import time
 import zlib
 
-# --------------------------------------------------------------------------------------------------------------
-# Class counts (PROBLEM.md section 3; OEIS).  d3 = connected graphs with minimum degree >= 3 (A007111 minus the
-# disconnected ones, as listed in PROBLEM.md); cubic = connected 3-regular graphs (A002851); cubicg5 = connected
-# 3-regular graphs of girth >= 5 (A014372); quartic = connected 4-regular graphs (A006820).
-# --------------------------------------------------------------------------------------------------------------
+# Number of graphs in each class (OEIS A007111 minus the disconnected ones, A002851, A014372, A006820).
 OEIS = {
     'd3': {4: 1, 5: 3, 6: 19, 7: 150, 8: 2589, 9: 84242, 10: 5203110},
     'cubic': {4: 1, 6: 2, 8: 5, 10: 19, 12: 85, 14: 509, 16: 4060, 18: 41301, 20: 510489},
@@ -73,9 +45,7 @@ def half_up(n):
     return (n + 1) // 2
 
 
-# --------------------------------------------------------------------------------------------------------------
-# graph6 (B. McKay, formats.txt, nauty 2.9.3), restricted to 0 <= n <= 62 (one-byte N(n)).
-# --------------------------------------------------------------------------------------------------------------
+# ---- graph6, for n <= 62
 _BIN6 = [format(v, '06b') for v in range(64)]
 _PAIRS = {}
 
@@ -92,10 +62,8 @@ def pairs_upper(n):
 def decode_graph6(s):
     """Decode a graph6 string.  Returns (n, adj), adj[v] = list of neighbours of v.
 
-    Raises ValueError unless s is exactly N(n) R(x) with every byte in 63..126, the right length for n and zero
-    padding bits.  (Requiring zero padding makes the encoding of a labelled graph unique, so distinct strings
-    mean distinct labelled graphs.)  A graph6 string encodes the upper triangle of an adjacency matrix, so the
-    decoded graph is simple: no loops, no multiple edges."""
+    Raises ValueError on a malformed string.  Padding bits must be zero, so that distinct strings mean distinct
+    labelled graphs."""
     if not s:
         raise ValueError('empty graph6 string')
     b = s.encode('latin-1')
@@ -136,9 +104,7 @@ def encode_graph6(n, edges):
     return chr(n + 63) + ''.join(chr(int(bits[t:t + 6], 2) + 63) for t in range(0, len(bits), 6))
 
 
-# --------------------------------------------------------------------------------------------------------------
-# Basic graph routines.
-# --------------------------------------------------------------------------------------------------------------
+# ---- basic graph routines
 def bfs(adj, s):
     """Distances (-1 if unreachable), BFS parents and the BFS visiting order from s."""
     n = len(adj)
@@ -171,10 +137,7 @@ def adj_masks(adj):
     return masks
 
 
-# --------------------------------------------------------------------------------------------------------------
-# Replay: the certificate check.  It uses only the decoded graph (as bitmasks) and the parsed D; it does not
-# trust anything computed by the search.
-# --------------------------------------------------------------------------------------------------------------
+# ---- replay: uses only the decoded graph and D, nothing computed by the search
 def replay(masks, D, moves, r):
     """Apply the moves one by one from D.  Returns None if every move goes along an edge from a vertex with at
     least 2 pebbles and r holds at least 1 pebble at the end; otherwise a description of the first problem."""
@@ -194,26 +157,13 @@ def replay(masks, D, moves, r):
     return None
 
 
-# --------------------------------------------------------------------------------------------------------------
-# Exact search for a pebbling sequence that puts a pebble on r.
+# ---- exact search for moves that put a pebble on r
 #
-# Configurations are the pebble counts on all vertices.  The search is a depth-first search over all
-# configurations reachable from D by pebbling moves, with a visited set and one pruning rule; it is exhaustive,
-# so if it finds nothing, r is unreachable from D.
-#
-#  * Termination / visited set.  Every move lowers the total number of pebbles by 1, so the configuration
-#    graph is acyclic and every sequence has at most |D| - 1 moves.  Whether r is reachable from a configuration
-#    depends only on that configuration, so a configuration already explored without success is skipped.
-#
-#  * Weight pruning.  Let E = max_v d(v, r) and w(v) = 2^(E - d(v, r)) (positive integers), and
-#    W(C) = sum_v C(v) w(v).  Proof that the rule is valid, in one line: a move v -> u changes W by
-#    w(u) - 2 w(v) <= 0 because d(u, r) >= d(v, r) - 1, and a configuration with a pebble on r has
-#    W >= w(r) = 2^E; so a configuration with W < 2^E can never lead to a pebble on r and is not expanded.
-#
-# Move ordering (a heuristic only; it affects speed, not the answer): sources closest to r first, and for each
-# source its neighbours closest to r first.  Because neighbours are tried in order of decreasing w(u), once a
-# move falls below the weight threshold all later neighbours of the same source do too.
-# --------------------------------------------------------------------------------------------------------------
+# Depth-first search over all configurations reachable from D, so if it finds nothing, r is unreachable.
+# Weight pruning: let E = max_v d(v, r), w(v) = 2^(E - d(v, r)) and W(C) = sum_v C(v) w(v).  A move v -> u changes W
+# by w(u) - 2 w(v) <= 0, because d(u, r) >= d(v, r) - 1, and a pebble on r gives W >= 2^E.  So a configuration with
+# W < 2^E never leads to r.  Neighbours are tried in order of decreasing w, so the first one below the threshold ends
+# the loop.
 def target_data(adj, r):
     """Per-target tables for search(): (E, w, neighbours sorted by distance to r, vertices sorted likewise).
     The graph must be connected."""
@@ -329,7 +279,7 @@ def find_sequences(adj, D, stats=None):
 
 
 def certify_solvable(adj, masks, D, stats=None):
-    """Item 4.  None if D is solvable (every sequence found and replayed), else an error message."""
+    """None if D is solvable (every sequence found and replayed), else an error message."""
     seqs, bad = find_sequences(adj, D, stats)
     if bad is not None:
         return 'D is not solvable: vertex %d is unreachable (exhaustive search)' % bad
@@ -345,39 +295,24 @@ def certify_solvable(adj, masks, D, stats=None):
     return None
 
 
-# --------------------------------------------------------------------------------------------------------------
-# Item 5: exhaustive search for a solvable distribution of exactly k pebbles.
+# ---- exhaustive search for a solvable distribution of exactly k pebbles
 #
-# Why exactly k suffices: if a distribution of fewer than k pebbles were solvable, adding pebbles anywhere keeps
-# every pebbling sequence valid, so a solvable distribution of exactly k pebbles would exist.
+# Extra pebbles never hurt, so if fewer than k pebbles were enough, some distribution of exactly k would be solvable.
+# The counts D(order[0]), D(order[1]), ... are chosen in turn (BFS order) and a branch is cut in three cases.
 #
-# Enumeration: the counts D(order[0]), D(order[1]), ... are chosen in turn (order = BFS order from vertex 0),
-# so every distribution of k pebbles is a leaf of the enumeration tree.  Pruning, with its one-line proof:
-#   For every target r, with w_r(v) = 2^(Dm - d(v, r)) (Dm = diameter), a solvable D has
-#   W_r(D) = sum_v D(v) w_r(v) >= 2^Dm, because moves never increase W_r (a move v -> u changes it by
-#   w_r(u) - 2 w_r(v) <= 0 as d(u, r) >= d(v, r) - 1) and a configuration with a pebble on r has W_r >= 2^Dm.
-#   At a node with b pebbles still to place on the unassigned vertices U, every completion has
-#   W_r <= W_r(assigned part) + b * max_{v in U} w_r(v); if this bound is < 2^Dm for some r, no leaf below the
-#   node is solvable, and the node is cut.
-# The bounds for all r are kept in one integer, one lane of L bits per vertex r ("SIMD within a register"): a
-# lane holds W_r + b * max_U w_r <= 2k * 2^Dm < 2^(L-1), so lanes never carry into each other, and adding
-# 2^(L-1) - 2^Dm to each lane sets the lane's top bit exactly when the lane is >= 2^Dm.
-# A second necessary condition, the last-move rule, is stated and proved in find_solvable_distribution: if
-# D(r) = 0, some neighbour u of r must be able to collect 2 pebbles in G - r (a weight bound in G - r); it is
-# applied at every node to the vertices already given 0 pebbles, with the same kind of upper bound.
-# Every leaf that survives is tested exactly: targets in increasing order of W_r, each with the exhaustive
-# search() above, until one is unreachable.  A leaf with every vertex reachable is a solvable distribution.
+# Weight: with w_r(v) = 2^(Dm - d(v, r)), Dm the diameter, a solvable D has W_r(D) = sum_v D(v) w_r(v) >= 2^Dm for
+# every r (see search above).  With b pebbles left for the unassigned vertices U, W_r is at most the assigned part plus
+# b * max_{v in U} w_r(v).  The bounds for all r sit in one integer, L bits per r: each is at most 2k * 2^Dm < 2^(L-1),
+# so they never carry into each other, and adding 2^(L-1) - 2^Dm sets the top bit exactly when the bound is >= 2^Dm.
 #
-# Symmetry (optional, on by default; --no-symmetry turns it off).  Write x_i = order[i].  For an automorphism s
-# let (D o s)(v) = D(s(v)).  If D is solvable, so is D o s (the move v -> u from D o s is the move s(v) -> s(u)
-# from D, and the target r of D o s is the target s(r) of D), and W_r(D o s) = W_{s(r)}(D), so the orbit of a
-# solvable D contains a solvable, weight-feasible D* that is lexicographically largest in the order
-# (D(x_0), D(x_1), ...).  One-line proof of the pruning: for every automorphism s fixing x_0, ..., x_{i-1},
-# D* o s <=lex D* agrees with D* at x_0..x_{i-1}, so D*(s(x_i)) <= D*(x_i).  So the enumeration may require
-# D(y) <= D(x_i) for every y in the orbit O_i of x_i under the pointwise stabiliser of x_0, ..., x_{i-1} (every
-# such y comes after x_i in the order), and still reaches D*.  The orbits O_i are found by an exact backtracking
-# search for distance-preserving bijections (= automorphisms of a connected graph).
-# --------------------------------------------------------------------------------------------------------------
+# Last move: stated and proved in find_solvable_distribution.
+#
+# Symmetry (--no-symmetry turns it off): write x_i = order[i].  If D is solvable and s is an automorphism, D o s is
+# solvable, so some solvable D* is lexicographically largest in its orbit.  If s fixes x_0, ..., x_{i-1}, then D* o s
+# agrees with D* there and is not larger, so D*(s(x_i)) <= D*(x_i).  Hence we may require D(y) <= D(x_i) for every y in
+# the orbit of x_i under the automorphisms fixing x_0, ..., x_{i-1}.
+#
+# Every distribution that survives is tested exactly with search().
 class Timeout(Exception):
     pass
 
@@ -482,7 +417,7 @@ def find_solvable_distribution(adj, k, stats=None, deadline=None, root=0, symmet
 
     # Last-move rule (lanes indexed by the pairs p = (r, u), u a neighbour of r): with d' the distance in G - r
     # and w'_p(v) = 2^(Dm2 - d'(v, u)) (0 if v = r or v is cut off from u in G - r), a solvable D with D(r) = 0
-    # has W'_p(D) = sum_v D(v) w'_p(v) >= 2 * 2^Dm2 for some neighbour u of r.  One-line proof: take a sequence
+    # has W'_p(D) = sum_v D(v) w'_p(v) >= 2 * 2^Dm2 for some neighbour u of r.  Proof: take a sequence
     # reaching r and stop at the first move into r, say u -> r; before it no move touches r (r holds no pebble),
     # so the earlier moves are moves of G - r that put 2 pebbles on u, and the weight argument in G - r gives it.
     pairs = []
@@ -656,9 +591,7 @@ def optimal_pebbling_number(adj, stats=None):
         k += 1
 
 
-# --------------------------------------------------------------------------------------------------------------
-# Line checks (items 1, 3, 4).
-# --------------------------------------------------------------------------------------------------------------
+# ---- checks on one line
 def _is_uint(s):
     return s.isascii() and s.isdigit()
 
@@ -738,9 +671,7 @@ def check_line(text, cls, n_exp, stats):
     return verdict, g6, None
 
 
-# --------------------------------------------------------------------------------------------------------------
-# Workers.
-# --------------------------------------------------------------------------------------------------------------
+# ---- workers
 _CTX = {}
 
 
@@ -781,7 +712,7 @@ def check_chunk(chunk):
 
 
 def lower_task(task):
-    """Item 5 for one tight graph: task = (line number, graph6, k, timeout in seconds or None, symmetry)."""
+    """Lower bound for one tight graph: task = (line number, graph6, k, timeout in seconds or None, symmetry)."""
     lineno, g6, k, timeout, symmetry = task
     n, adj = decode_graph6(g6)
     stats = {}
@@ -804,9 +735,7 @@ def lower_task(task):
     return lineno, 'fail', stats, time.time() - t0, msg
 
 
-# --------------------------------------------------------------------------------------------------------------
-# File-level driver.
-# --------------------------------------------------------------------------------------------------------------
+# ---- whole files
 def find_labelg():
     p = shutil.which('labelg')
     if p:
@@ -958,7 +887,7 @@ def verify_source(name, line_factory, cls, n, opts, out=sys.stdout):
     if first_line_fail is not None:
         failures.append(first_line_fail)
 
-    # Item 2: distinct graph6 strings.
+    # Distinct graph6 strings.
     if dup_g6:
         ln, g = dup_g6[0]
         first_ln = None
@@ -974,7 +903,7 @@ def verify_source(name, line_factory, cls, n, opts, out=sys.stdout):
     ngraphs = totals['graphs']
     expected = OEIS[cls].get(n)
 
-    # Item 2: pairwise non-isomorphic, via canonical labels.
+    # Pairwise non-isomorphic, via canonical labels.
     iso_note = None
     if stopped_early:
         iso_note = 'not run (stopped at the first failure)'
@@ -1027,7 +956,7 @@ def verify_source(name, line_factory, cls, n, opts, out=sys.stdout):
             failures.append((None, 'file has %d graphs; the class %s, n = %d has %d (OEIS)'
                              % (ngraphs, cls, n, expected)))
 
-    # Item 5.
+    # Lower bound for the tight lines.
     lower_note = None
     if opts.get('lower') and not stopped_early:
         k = h - 1
@@ -1121,9 +1050,7 @@ def verify_source(name, line_factory, cls, n, opts, out=sys.stdout):
     return ok
 
 
-# --------------------------------------------------------------------------------------------------------------
-# Self-test.
-# --------------------------------------------------------------------------------------------------------------
+# ---- self-test
 def g_path(n):
     return n, [(i, i + 1) for i in range(n - 1)]
 
@@ -1309,7 +1236,7 @@ def selftest(jobs):
     report('stabiliser-chain orbits give the right group orders (|Aut C_8| = 16, prism C_5 x K_2 = 20, '
            'Petersen = 120, K_5 = 120, P_5 = 2)', good)
 
-    print(' optimal pebbling numbers of known families (PROBLEM.md section 5), exhaustive')
+    print(' optimal pebbling numbers of known families (notes/definitions.md), exhaustive')
     fam = []
     for n in range(1, 13):
         fam.append(('P_%d' % n, g_path(n), (2 * n + 2) // 3))
@@ -1433,15 +1360,14 @@ class _Capture:
         return ''.join(self.parts)
 
 
-# --------------------------------------------------------------------------------------------------------------
 def main(argv=None):
     ap = argparse.ArgumentParser(description='Independent checker for optimal-pebbling result files '
-                                             '(PROBLEM.md section 4).')
+                                             '(format: notes/definitions.md).')
     ap.add_argument('files', nargs='*', help='result files (plain or .gz), named like d3_n10.tsv.gz')
     ap.add_argument('--class', dest='cls', choices=sorted(OEIS), help='override the class parsed from the name')
     ap.add_argument('--n', type=int, help='override n parsed from the file name')
     ap.add_argument('--jobs', type=int, default=os.cpu_count() or 1, help='worker processes (default: all CPUs)')
-    ap.add_argument('--lower', action='store_true', help='item 5: exhaustive lower-bound check of tight lines')
+    ap.add_argument('--lower', action='store_true', help='exhaustive lower-bound check of tight lines')
     ap.add_argument('--max-lower', type=int, help='check at most this many tight graphs with --lower')
     ap.add_argument('--lower-random', action='store_true', help='with --max-lower: a random sample, not the first')
     ap.add_argument('--seed', type=int, default=0, help='seed for --lower-random')

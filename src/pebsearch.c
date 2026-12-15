@@ -1,12 +1,9 @@
-/* pebsearch: exact optimal-pebbling decision by exhaustive search (prototype for timing).
+/* pebsearch: for each graph (graph6 on stdin), can ceil(n/2) - 1 pebbles reach every vertex?
  *
- * For each graph (graph6 on stdin) and t = ceil(n/2) - 1:
- *   enumerate every distribution D with |D| = t (branch and bound over vertices, pruned by the
- *   weight inequality sum_v D(v) 2^{-d(v,r)} >= 1 for every target r, which every solvable D
- *   satisfies), and decide solvability of each surviving D exactly by exhaustive search over
- *   pebbling configurations. Stops at the first solvable D ("below"), otherwise reports "tight"
- *   (no solvable D of size t exists) and then searches size ceil(n/2) the same way.
- * Output per graph: g6, verdict, size, D (as v:c list), and counters.
+ * Goes through every distribution D of that size, cut by two necessary conditions (the weight inequality
+ * sum_v D(v) 2^{-d(v,r)} >= 1 for every target r, and the last-move rule below), and decides each survivor by
+ * searching all configurations reachable from it. "below": a solvable D exists. "tight": none does, and one of
+ * size ceil(n/2) is listed. Output: g6, verdict, size, D, counters.
  */
 #include <stdio.h>
 #include <stdlib.h>

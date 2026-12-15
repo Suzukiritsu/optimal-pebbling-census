@@ -1,5 +1,5 @@
-"""Is pi_opt = n/2 for every 2-edge-connected claw-free cubic graph? CP-SAT (approved method) on each such graph:
-refute n/2 - 1 pebbles. Usage: clawfree_tight.py TIMELIMIT FILE..."""
+"""Is pi_opt = n/2 for every 2-edge-connected claw-free cubic graph? Ask CP-SAT for n/2 - 1 pebbles on
+each of them. Usage: clawfree_tight.py TIMELIMIT FILE..."""
 import sys, time
 sys.path.insert(0, __file__.rsplit('/', 1)[0])
 from popt import parse_g6, cpsat_decide
