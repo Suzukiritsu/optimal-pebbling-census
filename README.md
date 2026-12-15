@@ -76,7 +76,7 @@ Perhaps a proof could start from one of two smaller questions.
 
 For minimum degree 3 the best bound I found in print is still $\lceil 2n/3\rceil$. The public abstract of a 2025
 Caltech student project by P. Mondol, mentored by M. Gherman, reports a proof of the $\lceil n/2\rceil$ bound for
-minimum degree at least 5 and improved bounds for 3 and 4, without saying what they are. There is more background in
+minimum degree at least 5 and improved bounds for 3 and 4. There is more background in
 [`notes/definitions.md`](notes/definitions.md).
 
 ## Checking it
